@@ -1,0 +1,549 @@
+// Mod Resture System: multi-tenant, multi-branch restaurant SaaS (Pakistan, PKR).
+//
+// Conventions
+//  - Tenant = Organization (one restaurant brand, exactly one OWNER). An organization has many Branches.
+//  - Every tenant table carries organization_id (RLS key, see prisma/rls.sql).
+//    Branch-level tables also carry branch_id; branch access is enforced by API guards.
+//  - Money = Int paisa. Rates = Int basis points (1% = 100).
+//  - Orders keep price/name snapshots so menu edits never rewrite history.
+//  - Financial rows (payments, refunds) are append-only; corrections are new rows.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  OWNER
+  MANAGER
+  CASHIER
+  WAITER
+  KITCHEN
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  EXPIRED
+  CANCELLED
+}
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TableStatus {
+  FREE
+  OCCUPIED
+  RESERVED
+  OUT_OF_SERVICE
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderSource {
+  POS
+  WAITER
+  QR
+}
+
+enum OrderStatus {
+  OPEN
+  IN_KITCHEN
+  READY
+  SERVED
+  PAID
+  CANCELLED
+}
+
+enum KitchenStatus {
+  PENDING
+  PREPARING
+  READY
+  SERVED
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  JAZZCASH
+  EASYPAISA
+  BANK_TRANSFER
+}
+
+// ───────────────────────── Platform (SaaS) ─────────────────────────
+
+/// SaaS plan sold by the platform owner. Not tenant-scoped.
+model Plan {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique // e.g. STARTER, GROWTH, PRO
+  name           String
+  monthlyPrice   Int      @map("monthly_price") // paisa
+  maxBranches    Int      @map("max_branches")
+  maxStaff       Int      @map("max_staff")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+/// Tenant root: one restaurant brand with one OWNER and many branches.
+model Organization {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String    @unique
+  phone     String?
+  ntn       String? // FBR National Tax Number, printed on receipts
+  status    OrgStatus @default(ACTIVE)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branches             Branch[]
+  users                User[]
+  subscription         Subscription?
+  subscriptionPayments SubscriptionPayment[]
+  categories           MenuCategory[]
+  menuItems            MenuItem[]
+  modifierGroups       ModifierGroup[]
+  auditLogs            AuditLog[]
+
+  @@map("organizations")
+}
+
+/// One current subscription per organization (history lives in subscription_payments).
+model Subscription {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @unique @map("organization_id") @db.Uuid
+  planId           String             @map("plan_id") @db.Uuid
+  status           SubscriptionStatus @default(TRIAL)
+  currentPeriodEnd DateTime           @map("current_period_end") @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [planId], references: [id])
+
+  @@map("subscriptions")
+}
+
+/// Owner pays the platform (manual transfer + reference), super admin approves or rejects.
+model SubscriptionPayment {
+  id             String                    @id @default(uuid()) @db.Uuid
+  organizationId String                    @map("organization_id") @db.Uuid
+  planId         String                    @map("plan_id") @db.Uuid
+  amount         Int // paisa
+  months         Int                       @default(1)
+  method         PaymentMethod
+  reference      String // transaction ID from JazzCash/Easypaisa/bank
+  status         SubscriptionPaymentStatus @default(PENDING)
+  reviewedById   String?                   @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?                 @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote     String?                   @map("review_note")
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([status])
+  @@map("subscription_payments")
+}
+
+// ───────────────────────── Identity & access ─────────────────────────
+
+model User {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizationId String?    @map("organization_id") @db.Uuid // null only for SUPER_ADMIN
+  name           String
+  email          String     @unique
+  phone          String?
+  passwordHash   String     @map("password_hash")
+  role           Role
+  status         UserStatus @default(ACTIVE)
+  lastLoginAt    DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization  Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branches      BranchMember[]
+  refreshTokens RefreshToken[]
+  ordersCreated Order[]          @relation("OrderCreatedBy")
+  payments      Payment[]        @relation("PaymentReceivedBy")
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+/// Which branches a branch-scoped staff member (MANAGER/CASHIER/WAITER/KITCHEN) may work in.
+/// OWNER needs no rows here: owners see every branch of their organization.
+model BranchMember {
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, userId])
+  @@index([userId])
+  @@map("branch_members")
+}
+
+/// Rotating refresh tokens. A reused (already rotated) token revokes its whole family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") // SHA-256 of the opaque token
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt    DateTime? @map("rotated_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  userAgent    String?   @map("user_agent")
+  ip           String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+// ───────────────────────────── Branches ─────────────────────────────
+
+model Branch {
+  id               String   @id @default(uuid()) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  name             String
+  code             String // short code printed on receipts/order numbers, e.g. "GLB"
+  city             String
+  address          String?
+  phone            String?
+  taxBps           Int      @default(0) @map("tax_bps") // e.g. 1600 = 16% (provincial sales tax)
+  serviceChargeBps Int      @default(0) @map("service_charge_bps") // dine-in only
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      BranchMember[]
+  diningAreas  DiningArea[]
+  tables       DiningTable[]
+  menuItems    BranchMenuItem[]
+  orders       Order[]
+  counters     OrderCounter[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("branches")
+}
+
+// ─────────────────────────────── Menu ───────────────────────────────
+// The menu is defined once per organization; each branch can hide items or override prices.
+
+model MenuCategory {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items        MenuItem[]
+
+  @@unique([organizationId, name])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  categoryId     String   @map("category_id") @db.Uuid
+  name           String
+  description    String?
+  imageUrl       String?  @map("image_url")
+  basePrice      Int      @map("base_price") // paisa
+  isActive       Boolean  @default(true) @map("is_active")
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category       MenuCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  branchSettings BranchMenuItem[]
+  modifierGroups MenuItemModifierGroup[]
+
+  @@index([organizationId, categoryId])
+  @@map("menu_items")
+}
+
+/// Per-branch availability and optional price override for a menu item.
+model BranchMenuItem {
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  menuItemId     String   @map("menu_item_id") @db.Uuid
+  isAvailable    Boolean  @default(true) @map("is_available")
+  priceOverride  Int?     @map("price_override") // paisa; null = use base price
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, menuItemId])
+  @@map("branch_menu_items")
+}
+
+/// e.g. "Size" (pick exactly 1) or "Extra toppings" (pick 0..3).
+model ModifierGroup {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  minSelect      Int      @default(0) @map("min_select")
+  maxSelect      Int      @default(1) @map("max_select")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  options      ModifierOption[]
+  items        MenuItemModifierGroup[]
+
+  @@map("modifier_groups")
+}
+
+model ModifierOption {
+  id              String  @id @default(uuid()) @db.Uuid
+  organizationId  String  @map("organization_id") @db.Uuid
+  modifierGroupId String  @map("modifier_group_id") @db.Uuid
+  name            String
+  priceDelta      Int     @default(0) @map("price_delta") // paisa, added to the item price
+  isActive        Boolean @default(true) @map("is_active")
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  group ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+
+  @@map("modifier_options")
+}
+
+model MenuItemModifierGroup {
+  organizationId  String @map("organization_id") @db.Uuid
+  menuItemId      String @map("menu_item_id") @db.Uuid
+  modifierGroupId String @map("modifier_group_id") @db.Uuid
+  sortOrder       Int    @default(0) @map("sort_order")
+
+  menuItem MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  group    ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, modifierGroupId])
+  @@map("menu_item_modifier_groups")
+}
+
+// ───────────────────────────── Floor ─────────────────────────────
+
+model DiningArea {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  branchId       String @map("branch_id") @db.Uuid
+  name           String // "Ground floor", "Rooftop", "Family hall"
+  sortOrder      Int    @default(0) @map("sort_order")
+
+  branch Branch        @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tables DiningTable[]
+
+  @@unique([branchId, name])
+  @@map("dining_areas")
+}
+
+model DiningTable {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  branchId       String      @map("branch_id") @db.Uuid
+  diningAreaId   String?     @map("dining_area_id") @db.Uuid
+  label          String // "T1", "R4"
+  seats          Int         @default(4)
+  status         TableStatus @default(FREE)
+  qrToken        String      @unique @map("qr_token") // random, rotatable; printed in the table QR URL
+  isActive       Boolean     @default(true) @map("is_active")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  branch     Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  diningArea DiningArea? @relation(fields: [diningAreaId], references: [id], onDelete: SetNull)
+  orders     Order[]
+
+  @@unique([branchId, label])
+  @@map("dining_tables")
+}
+
+// ───────────────────────────── Orders ─────────────────────────────
+
+/// Daily per-branch order number sequence (resets each business day).
+model OrderCounter {
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  businessDate   DateTime @map("business_date") @db.Date
+  lastNumber     Int      @default(0) @map("last_number")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, businessDate])
+  @@map("order_counters")
+}
+
+model Order {
+  id               String      @id @default(uuid()) @db.Uuid
+  organizationId   String      @map("organization_id") @db.Uuid
+  branchId         String      @map("branch_id") @db.Uuid
+  businessDate     DateTime    @map("business_date") @db.Date // Asia/Karachi business day
+  orderNumber      Int         @map("order_number") // per branch per business day
+  type             OrderType
+  source           OrderSource
+  status           OrderStatus @default(OPEN)
+  tableId          String?     @map("table_id") @db.Uuid // required for DINE_IN (CHECK in integrity.sql)
+  customerName     String?     @map("customer_name")
+  customerPhone    String?     @map("customer_phone")
+  guests           Int?
+  note             String?
+
+  // Totals (paisa), recomputed on every item change; frozen once PAID.
+  subtotal         Int         @default(0)
+  discount         Int         @default(0)
+  serviceCharge    Int         @default(0) @map("service_charge")
+  tax              Int         @default(0)
+  total            Int         @default(0)
+  // Rates snapshotted from the branch when the order opens.
+  taxBps           Int         @map("tax_bps")
+  serviceChargeBps Int         @map("service_charge_bps")
+
+  createdById      String?     @map("created_by_id") @db.Uuid // null for customer QR orders
+  cancelReason     String?     @map("cancel_reason")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  paidAt           DateTime?   @map("paid_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+
+  branch    Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  table     DiningTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  createdBy User?        @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items     OrderItem[]
+  payments  Payment[]
+
+  @@unique([branchId, businessDate, orderNumber])
+  @@index([organizationId, branchId, status])
+  @@index([branchId, createdAt])
+  @@index([tableId, status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  orderId        String        @map("order_id") @db.Uuid
+  menuItemId     String?       @map("menu_item_id") @db.Uuid // null if the item was later deleted
+  name           String // snapshot
+  unitPrice      Int           @map("unit_price") // snapshot incl. modifier deltas, paisa
+  quantity       Int
+  lineTotal      Int           @map("line_total") // unitPrice * quantity
+  note           String? // "less spicy"
+  kitchenStatus  KitchenStatus @default(PENDING) @map("kitchen_status")
+  voidReason     String?       @map("void_reason")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order     Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  modifiers OrderItemModifier[]
+
+  @@index([orderId])
+  @@index([organizationId, kitchenStatus])
+  @@map("order_items")
+}
+
+model OrderItemModifier {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  orderItemId    String @map("order_item_id") @db.Uuid
+  groupName      String @map("group_name") // snapshot
+  optionName     String @map("option_name") // snapshot
+  priceDelta     Int    @map("price_delta") // snapshot, paisa
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([orderItemId])
+  @@map("order_item_modifiers")
+}
+
+/// Append-only. Split bills = several payments on one order. Refunds are negative-direction rows
+/// linked by refundOfId (amount stays positive; isRefund = true).
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  branchId       String        @map("branch_id") @db.Uuid
+  orderId        String        @map("order_id") @db.Uuid
+  method         PaymentMethod
+  amount         Int // paisa, always > 0
+  tendered       Int? // cash handed over (paisa); change = tendered - amount
+  reference      String? // digital transaction ID
+  isRefund       Boolean       @default(false) @map("is_refund")
+  refundOfId     String?       @map("refund_of_id") @db.Uuid
+  reason         String?
+  receivedById   String?       @map("received_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  receivedBy User?     @relation("PaymentReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  refundOf   Payment?  @relation("PaymentRefund", fields: [refundOfId], references: [id], onDelete: Restrict)
+  refunds    Payment[] @relation("PaymentRefund")
+
+  @@index([orderId])
+  @@index([organizationId, branchId, createdAt])
+  @@map("payments")
+}
+
+// ───────────────────────────── Audit ─────────────────────────────
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid // null for platform-level actions
+  branchId       String?  @map("branch_id") @db.Uuid
+  actorId        String?  @map("actor_id") @db.Uuid
+  actorRole      Role?    @map("actor_role")
+  action         String // "order.cancel", "payment.refund", "staff.disable"
+  entity         String
+  entityId       String?  @map("entity_id")
+  data           Json?
+  ip             String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
