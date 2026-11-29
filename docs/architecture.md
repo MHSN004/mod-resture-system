@@ -68,10 +68,30 @@ Branch-level access is enforced in the API (layer 1); RLS is keyed on the organi
 `OPEN → IN_KITCHEN → READY → SERVED → PAID`, cancel allowed from `OPEN` / `IN_KITCHEN`.
 Each item also has a kitchen status: `PENDING → PREPARING → READY → SERVED` (or `VOID`).
 
-## SaaS subscription
+## SaaS subscription (locked)
 
-Plans carry `max_branches` and `max_staff`. Owners pay by JazzCash/Easypaisa/bank and submit the
-transaction ID; the super admin approves or rejects (no gateway yet). Plan prices are still to be decided.
+- **Plans are set by the super admin** (`/admin/plans`): name, monthly price (entered in rupees, stored in
+  paisa), max branches, max staff (excluding the owner), trial days, active flag. No prices are hard-coded.
+- **Signup** (`POST /auth/signup`) creates the organization, the owner and a `TRIAL` subscription on the chosen
+  (or cheapest active) plan for that plan's trial days. Signup is closed until at least one plan is active.
+- **Renewal:** the owner pays by JazzCash/Easypaisa/bank outside the app and submits the transaction ID
+  (`POST /org/subscription-payments`; amount = plan price × months, computed by the server; one pending payment
+  at a time). The super admin approves or rejects. Approval extends from the later of now and the current period
+  end (renewing early never loses days) and switches to the paid plan.
+- **Expired = soft restriction:** reads and settling existing bills keep working; endpoints marked
+  `@RequireActiveSubscription()` (new branches, new staff, later new orders) return `402 SUBSCRIPTION_INACTIVE`.
+- **Plan limits** are checked when creating branches and staff (`403 PLAN_LIMIT`).
+- **Suspension** by the super admin locks the restaurant's users out immediately and revokes their sessions.
+
+## Auth (locked)
+
+- Argon2id passwords; 15-minute HS256 access JWT; 7-day opaque refresh tokens stored as SHA-256 hashes.
+- Each refresh token works once. Reusing a rotated token revokes the whole session family.
+- Every request reloads the user, so disabling a user, suspending a restaurant or changing branch
+  assignments takes effect immediately. Password change/reset signs out all sessions.
+- Global guards in order: rate limit → JWT + live status → permission → active subscription.
+- Managers can hire and manage only cashiers, waiters and kitchen staff, and only in their own branches.
+  Only the owner creates managers and branches.
 
 ## Deployment
 
@@ -81,8 +101,8 @@ transaction ID; the super admin approves or rejects (no gateway yet). Plan price
 
 ## Phases
 
-1. **Foundation** (this PR): monorepo, schema, integrity + RLS, API/web bootstrap, CI.
-2. Auth (Argon2id, 15m JWT, rotating refresh with reuse detection), guards, super admin, organizations,
+1. ✅ **Foundation**: monorepo, schema, integrity + RLS, API/web bootstrap, CI.
+2. **Auth and accounts** (Argon2id, 15m JWT, rotating refresh with reuse detection), guards, super admin, organizations,
    branches, staff, subscriptions, audit log.
 3. Menu, tables/QR, POS ordering, kitchen display (real-time).
 4. Billing, split payments, refunds, receipts, QR customer ordering.

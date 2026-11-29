@@ -1,10 +1,39 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { BranchesModule } from './branches/branches.module';
+import { AuthGuard, PermissionGuard, SubscriptionGuard } from './common/guards';
+import { AllExceptionsFilter } from './common/prisma-exception.filter';
+import { env } from './config/env';
 import { HealthController } from './health/health.controller';
+import { OrgModule } from './org/org.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { StaffModule } from './staff/staff.module';
 
-// Phase 2 adds: AuthModule, guards (JWT → role → tenant/branch), staff, branches, subscriptions, audit.
 @Module({
-  imports: [PrismaModule],
+  imports: [
+    ThrottlerModule.forRootAsync({
+      useFactory: () => [{ name: 'default', ttl: 60_000, limit: env().API_RATE_LIMIT }],
+    }),
+    PrismaModule,
+    AuditModule,
+    AuthModule,
+    AdminModule,
+    OrgModule,
+    BranchesModule,
+    StaffModule,
+  ],
   controllers: [HealthController],
+  providers: [
+    // Guards run in this order: rate limit → JWT + live account status → permission → subscription.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: SubscriptionGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
 })
 export class AppModule {}
