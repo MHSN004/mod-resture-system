@@ -5,6 +5,7 @@ import type { AuthedRequest, AuthUser } from './auth-user';
 export const IS_PUBLIC = 'isPublic';
 export const PERMISSIONS_KEY = 'permissions';
 export const ACTIVE_SUBSCRIPTION_KEY = 'activeSubscription';
+export const ALLOW_QUERY_TOKEN = 'allowQueryToken';
 
 /** Skip authentication (login, signup, health, public plan list). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
@@ -17,6 +18,9 @@ export const RequirePermissions = (...permissions: Permission[]) => SetMetadata(
  * but endpoints marked with this decorator (creating branches, staff, ...) are blocked.
  */
 export const RequireActiveSubscription = () => SetMetadata(ACTIVE_SUBSCRIPTION_KEY, true);
+
+/** Accept `?access_token=` (only for EventSource streams, which cannot send headers). */
+export const AllowQueryToken = () => SetMetadata(ALLOW_QUERY_TOKEN, true);
 
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): AuthUser => {
   const req = ctx.switchToHttp().getRequest<AuthedRequest>();

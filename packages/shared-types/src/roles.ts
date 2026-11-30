@@ -26,10 +26,13 @@ export const PERMISSIONS = [
   'orders.create', // take orders (POS / waiter)
   'orders.kitchen', // move order items through the kitchen
   'orders.cancel', // void orders or items
+  'orders.discount',
   'payments.collect', // settle bills
   'payments.refund',
   'reports.sales',
   'reports.profit', // owner-only financials
+  'expenses.manage',
+  'inventory.manage',
   'audit.read',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -44,8 +47,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'orders.create',
     'orders.kitchen',
     'orders.cancel',
+    'orders.discount',
     'payments.collect',
     'reports.sales',
+    'expenses.manage',
+    'inventory.manage',
   ],
   CASHIER: ['orders.create', 'payments.collect'],
   WAITER: ['orders.create'],

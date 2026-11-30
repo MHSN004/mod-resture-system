@@ -35,24 +35,35 @@ export interface BillTotals {
   discount: Paisa;
   serviceCharge: Paisa;
   tax: Paisa;
+  deliveryFee: Paisa;
   total: Paisa;
 }
 
 /**
  * Order of operations (locked in docs/architecture.md):
- * subtotal - discount = net; service charge on net; tax on (net + service charge).
+ * subtotal - discount = net; service charge on net; tax on (net + service charge);
+ * delivery fee added last (not taxed).
  */
 export function computeBill(
   subtotal: Paisa,
   discount: Paisa,
   serviceChargeBps: BasisPoints,
   taxBps: BasisPoints,
+  deliveryFee: Paisa = 0,
 ): BillTotals {
   assertPaisa(subtotal);
   assertPaisa(discount);
+  assertPaisa(deliveryFee);
   const safeDiscount = Math.min(discount, subtotal);
   const net = subtotal - safeDiscount;
   const serviceCharge = applyBps(net, serviceChargeBps);
   const tax = applyBps(net + serviceCharge, taxBps);
-  return { subtotal, discount: safeDiscount, serviceCharge, tax, total: net + serviceCharge + tax };
+  return {
+    subtotal,
+    discount: safeDiscount,
+    serviceCharge,
+    tax,
+    deliveryFee,
+    total: net + serviceCharge + tax + deliveryFee,
+  };
 }

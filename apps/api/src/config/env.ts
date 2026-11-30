@@ -19,6 +19,7 @@ const EnvSchema = z.object({
     ),
   API_RATE_LIMIT: z.coerce.number().int().positive().default(300),
   LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(10),
+  QR_ORDER_RATE_LIMIT: z.coerce.number().int().positive().default(10), // customer QR orders per minute per IP
   SUPER_ADMIN_EMAIL: z.string().email().optional(),
   SUPER_ADMIN_PASSWORD: z.string().min(12).optional(),
 });

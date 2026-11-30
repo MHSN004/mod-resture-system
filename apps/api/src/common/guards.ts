@@ -13,7 +13,7 @@ import { can, isBranchScoped, type Permission } from '@mrs/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { isSubscriptionActive } from './access';
 import type { AuthedRequest, JwtPayload } from './auth-user';
-import { ACTIVE_SUBSCRIPTION_KEY, IS_PUBLIC, PERMISSIONS_KEY } from './decorators';
+import { ACTIVE_SUBSCRIPTION_KEY, ALLOW_QUERY_TOKEN, IS_PUBLIC, PERMISSIONS_KEY } from './decorators';
 
 /**
  * Verifies the bearer token, then reloads the user so that disabling a user, suspending a
@@ -33,7 +33,13 @@ export class AuthGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const header = req.headers.authorization ?? '';
-    const [scheme, token] = header.split(' ');
+    let [scheme, token] = header.split(' ');
+    const allowQuery = this.reflector.getAllAndOverride<boolean>(ALLOW_QUERY_TOKEN, [ctx.getHandler(), ctx.getClass()]);
+    const queryToken = req.query?.access_token;
+    if (!token && allowQuery && typeof queryToken === 'string') {
+      scheme = 'Bearer';
+      token = queryToken;
+    }
     if (scheme !== 'Bearer' || !token) throw new UnauthorizedException('Missing access token');
 
     let payload: JwtPayload;
