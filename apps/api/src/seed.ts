@@ -6,6 +6,7 @@
 import { PrismaClient } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from './auth/password';
+import { seedActivity } from './seed-activity';
 
 const prisma = new PrismaClient();
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo@12345';
@@ -36,12 +37,15 @@ async function main(): Promise<void> {
   const plan = await prisma.plan.findFirstOrThrow({ where: { isActive: true }, orderBy: { maxBranches: 'desc' } });
   const passwordHash = await hashPassword(PASSWORD);
 
-  await prisma.$transaction(
+  const orgId = await prisma.$transaction(
     async (tx) => {
       const org = await tx.organization.create({ data: { name: 'Demo Grill', slug: 'demo-grill', phone: '03001234567', ntn: '1234567-8' } });
       await tx.subscription.create({ data: { organizationId: org.id, planId: plan.id, status: 'TRIAL', currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000) } });
       const branch = await tx.branch.create({
         data: { organizationId: org.id, name: 'Gulberg', code: 'GLB', city: 'Lahore', address: 'Main Boulevard, Gulberg III', phone: '04235761234', taxBps: 1600, serviceChargeBps: 500 },
+      });
+      const karachi = await tx.branch.create({
+        data: { organizationId: org.id, name: 'DHA Phase 6', code: 'KHI', city: 'Karachi', address: 'Khayaban-e-Shahbaz, DHA 6', phone: '02135345678', taxBps: 1300, serviceChargeBps: 0 },
       });
 
       await tx.user.create({ data: { organizationId: org.id, name: 'Demo Owner', email: 'owner@demo.pk', passwordHash, role: 'OWNER' } });
@@ -53,6 +57,16 @@ async function main(): Promise<void> {
       ] as const) {
         await tx.user.create({
           data: { organizationId: org.id, name, email, passwordHash, role, branches: { create: { branchId: branch.id, organizationId: org.id } } },
+        });
+      }
+      for (const [role, name, email] of [
+        ['MANAGER', 'Sana Manager', 'manager.khi@demo.pk'],
+        ['CASHIER', 'Bilal Cashier', 'cashier.khi@demo.pk'],
+        ['WAITER', 'Junaid Waiter', 'waiter.khi@demo.pk'],
+        ['KITCHEN', 'Rehan Kitchen', 'kitchen.khi@demo.pk'],
+      ] as const) {
+        await tx.user.create({
+          data: { organizationId: org.id, name, email, passwordHash, role, branches: { create: { branchId: karachi.id, organizationId: org.id } } },
         });
       }
 
@@ -121,6 +135,12 @@ async function main(): Promise<void> {
 
       const hall = await tx.diningArea.create({ data: { organizationId: org.id, branchId: branch.id, name: 'Main hall', sortOrder: 0 } });
       const family = await tx.diningArea.create({ data: { organizationId: org.id, branchId: branch.id, name: 'Family hall', sortOrder: 1 } });
+      const khiHall = await tx.diningArea.create({ data: { organizationId: org.id, branchId: karachi.id, name: 'Main hall', sortOrder: 0 } });
+      for (let n = 1; n <= 6; n++) {
+        await tx.diningTable.create({
+          data: { organizationId: org.id, branchId: karachi.id, label: `T${n}`, seats: 4, diningAreaId: khiHall.id, qrToken: token() },
+        });
+      }
       for (let n = 1; n <= 8; n++) {
         await tx.diningTable.create({
           data: { organizationId: org.id, branchId: branch.id, label: `T${n}`, seats: n <= 4 ? 4 : 6, diningAreaId: n <= 4 ? hall.id : family.id, qrToken: token() },
@@ -135,8 +155,10 @@ async function main(): Promise<void> {
         [rice, 40, 8],
         [flour, 30, 5],
       ] as const) {
-        await tx.branchStock.create({ data: { organizationId: org.id, branchId: branch.id, ingredientId: ing.id, quantity: qty, lowStockLevel: low } });
-        await tx.stockMovement.create({ data: { organizationId: org.id, branchId: branch.id, ingredientId: ing.id, type: 'PURCHASE', quantity: qty, note: 'Opening stock' } });
+        for (const b of [branch, karachi]) {
+          await tx.branchStock.create({ data: { organizationId: org.id, branchId: b.id, ingredientId: ing.id, quantity: qty, lowStockLevel: low } });
+          await tx.stockMovement.create({ data: { organizationId: org.id, branchId: b.id, ingredientId: ing.id, type: 'PURCHASE', quantity: qty, note: 'Opening stock' } });
+        }
       }
       const recipes: [string, string, number][] = [
         ['Chicken Tikka', chicken.id, 0.25],
@@ -149,11 +171,15 @@ async function main(): Promise<void> {
       for (const [item, ingredientId, quantity] of recipes) {
         await tx.recipeLine.create({ data: { organizationId: org.id, menuItemId: itemIds.get(item)!, ingredientId, quantity } });
       }
+      return org.id;
     },
     { timeout: 60_000 },
   );
 
-  console.log(`Demo restaurant created. Sign in with owner@demo.pk (also manager@, cashier@, waiter@, kitchen@demo.pk), password ${PASSWORD}`);
+  const stats = await seedActivity(prisma, orgId);
+  console.log(`Demo activity: ${stats.paid} paid orders over 14 days, ${stats.cancelled} cancelled, ${stats.live} live orders, ${stats.expenses} expenses.`);
+
+  console.log(`Demo restaurant created. Sign in with owner@demo.pk (staff: manager@, cashier@, waiter@, kitchen@demo.pk for Lahore; manager.khi@, cashier.khi@, waiter.khi@, kitchen.khi@demo.pk for Karachi), password ${PASSWORD}`);
 }
 
 main()
