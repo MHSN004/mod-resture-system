@@ -87,6 +87,7 @@ export class OrdersService {
         taxBps: branch.taxBps,
         serviceChargeBps: dto.type === 'DINE_IN' ? branch.serviceChargeBps : 0,
         deliveryFee: isDelivery ? dto.deliveryFee : 0,
+        total: isDelivery ? dto.deliveryFee : 0, // keeps the total CHECK true until items are priced
         deliveryAddress: isDelivery ? (dto.deliveryAddress ?? null) : null,
         deliveryStatus: isDelivery ? 'PENDING' : null,
         createdById: actor.kind === 'staff' ? actor.user.id : null,
