@@ -88,6 +88,12 @@ enum KitchenStatus {
   VOID
 }
 
+enum DeliveryStatus {
+  PENDING
+  OUT_FOR_DELIVERY
+  DELIVERED
+}
+
 enum PaymentMethod {
   CASH
   CARD
@@ -440,12 +446,19 @@ model Order {
   discount         Int         @default(0)
   serviceCharge    Int         @default(0) @map("service_charge")
   tax              Int         @default(0)
+  deliveryFee      Int         @default(0) @map("delivery_fee") // added after tax
   total            Int         @default(0)
   // Rates snapshotted from the branch when the order opens.
   taxBps           Int         @map("tax_bps")
   serviceChargeBps Int         @map("service_charge_bps")
 
+  // Delivery (type = DELIVERY)
+  deliveryAddress  String?         @map("delivery_address")
+  deliveryStatus   DeliveryStatus? @map("delivery_status")
+  riderName        String?         @map("rider_name")
+
   createdById      String?     @map("created_by_id") @db.Uuid // null for customer QR orders
+  acceptedAt       DateTime?   @map("accepted_at") @db.Timestamptz(3) // QR orders: when staff approved
   cancelReason     String?     @map("cancel_reason")
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -476,6 +489,7 @@ model OrderItem {
   lineTotal      Int           @map("line_total") // unitPrice * quantity
   note           String? // "less spicy"
   kitchenStatus  KitchenStatus @default(PENDING) @map("kitchen_status")
+  needsApproval  Boolean       @default(false) @map("needs_approval") // QR-added items wait for staff
   voidReason     String?       @map("void_reason")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)

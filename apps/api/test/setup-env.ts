@@ -6,3 +6,4 @@ process.env.API_RATE_LIMIT = '100000';
 process.env.LOGIN_RATE_LIMIT = '100000';
 process.env.SUPER_ADMIN_EMAIL = 'admin@platform.test';
 process.env.SUPER_ADMIN_PASSWORD = 'super-admin-password-123';
+process.env.QR_ORDER_RATE_LIMIT = '100000';

@@ -8,9 +8,14 @@ import { BranchesModule } from './branches/branches.module';
 import { AuthGuard, PermissionGuard, SubscriptionGuard } from './common/guards';
 import { AllExceptionsFilter } from './common/prisma-exception.filter';
 import { env } from './config/env';
+import { EventsModule } from './events/events.module';
+import { FloorModule } from './floor/floor.module';
 import { HealthController } from './health/health.controller';
+import { MenuModule } from './menu/menu.module';
+import { OrdersModule } from './orders/orders.module';
 import { OrgModule } from './org/org.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PublicModule } from './public/public.module';
 import { StaffModule } from './staff/staff.module';
 
 @Module({
@@ -25,6 +30,11 @@ import { StaffModule } from './staff/staff.module';
     OrgModule,
     BranchesModule,
     StaffModule,
+    EventsModule,
+    MenuModule,
+    FloorModule,
+    OrdersModule,
+    PublicModule,
   ],
   controllers: [HealthController],
   providers: [

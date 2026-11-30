@@ -3,6 +3,8 @@
 
 -- ───────────── CHECK constraints ─────────────
 
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_total_chk; -- replaced by orders_total_v2_chk
+
 DO $$
 DECLARE
   c record;
@@ -19,7 +21,8 @@ BEGIN
     ('order_counters',      'order_counters_chk',         'last_number >= 0'),
     ('orders',              'orders_number_chk',          'order_number >= 1'),
     ('orders',              'orders_money_chk',           'subtotal >= 0 AND discount >= 0 AND discount <= subtotal AND service_charge >= 0 AND tax >= 0 AND total >= 0'),
-    ('orders',              'orders_total_chk',           'total = subtotal - discount + service_charge + tax'),
+    ('orders',              'orders_total_v2_chk',        'delivery_fee >= 0 AND total = subtotal - discount + service_charge + tax + delivery_fee'),
+    ('orders',              'orders_delivery_chk',        'type <> ''DELIVERY'' OR (delivery_address IS NOT NULL AND customer_phone IS NOT NULL)'),
     ('orders',              'orders_rates_chk',           'tax_bps BETWEEN 0 AND 10000 AND service_charge_bps BETWEEN 0 AND 10000'),
     ('orders',              'orders_dine_in_table_chk',   'type <> ''DINE_IN'' OR table_id IS NOT NULL OR status IN (''PAID'',''CANCELLED'')'),
     ('orders',              'orders_paid_at_chk',         '(status = ''PAID'') = (paid_at IS NOT NULL)'),
@@ -34,6 +37,11 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- At most one open order per table (blocks double-seating races).
+CREATE UNIQUE INDEX IF NOT EXISTS orders_one_active_per_table
+  ON orders (table_id)
+  WHERE table_id IS NOT NULL AND status IN ('OPEN', 'IN_KITCHEN', 'READY', 'SERVED');
 
 -- Only one OWNER per organization.
 CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner_per_org
@@ -131,6 +139,7 @@ LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD.status = 'PAID' AND (
        NEW.subtotal <> OLD.subtotal OR NEW.discount <> OLD.discount OR NEW.tax <> OLD.tax
+    OR NEW.delivery_fee <> OLD.delivery_fee
     OR NEW.service_charge <> OLD.service_charge OR NEW.total <> OLD.total OR NEW.status <> OLD.status
   ) THEN
     RAISE EXCEPTION 'paid order % is frozen', OLD.id USING ERRCODE = 'check_violation';
