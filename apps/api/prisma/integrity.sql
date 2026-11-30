@@ -8,7 +8,7 @@ DECLARE
   c record;
 BEGIN
   FOR c IN SELECT * FROM (VALUES
-    ('plans',               'plans_price_chk',            'monthly_price >= 0 AND max_branches >= 1 AND max_staff >= 1'),
+    ('plans',               'plans_price_chk',            'monthly_price >= 0 AND max_branches >= 1 AND max_staff >= 0 AND trial_days >= 0'),
     ('subscription_payments','sub_pay_amount_chk',        'amount > 0 AND months >= 1'),
     ('users',               'users_org_by_role_chk',      '(role = ''SUPER_ADMIN'') = (organization_id IS NULL)'),
     ('branches',            'branches_rates_chk',         'tax_bps BETWEEN 0 AND 10000 AND service_charge_bps BETWEEN 0 AND 10000'),
