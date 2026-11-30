@@ -118,7 +118,7 @@ function Kitchen() {
                       </div>
                       {can('orders.kitchen') && i.kitchenStatus !== 'READY' && (
                         <button
-                          onClick={() => void move(t.id, i.id, NEXT[i.kitchenStatus])}
+                          onClick={() => void move(t.id, i.id, NEXT[i.kitchenStatus as keyof typeof NEXT])}
                           className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${i.kitchenStatus === 'PENDING' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}`}
                         >
                           {i.kitchenStatus === 'PENDING' ? 'Start' : 'Ready'}
