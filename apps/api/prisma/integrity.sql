@@ -30,7 +30,11 @@ BEGIN
     ('order_items',         'order_items_line_chk',       'line_total = unit_price * quantity'),
     ('payments',            'payments_amount_chk',        'amount > 0 AND (tendered IS NULL OR tendered >= amount)'),
     ('payments',            'payments_refund_link_chk',   'is_refund = (refund_of_id IS NOT NULL)'),
-    ('expenses',            'expenses_amount_chk',        'amount > 0')
+    ('expenses',            'expenses_amount_chk',        'amount > 0'),
+    ('branch_stocks',       'branch_stocks_low_chk',      'low_stock_level >= 0'),
+    ('stock_movements',     'stock_movements_qty_chk',    'quantity <> 0 AND (unit_cost IS NULL OR unit_cost >= 0) AND (total_cost IS NULL OR total_cost >= 0)'),
+    ('stock_movements',     'stock_movements_sign_chk',   '(type = ''PURCHASE'' AND quantity > 0) OR (type IN (''SALE'', ''WASTE'') AND quantity < 0) OR type = ''ADJUSTMENT'''),
+    ('recipe_lines',        'recipe_lines_qty_chk',       'quantity > 0')
   ) AS t(tbl, name, expr)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = c.name) THEN
@@ -100,7 +104,15 @@ BEGIN
     ('payments',                  'branches',        'branch_id'),
     ('payments',                  'users',           'received_by_id'),
     ('expenses',                  'branches',        'branch_id'),
-    ('expenses',                  'users',           'created_by_id')
+    ('expenses',                  'users',           'created_by_id'),
+    ('branch_stocks',             'branches',        'branch_id'),
+    ('branch_stocks',             'ingredients',     'ingredient_id'),
+    ('stock_movements',           'branches',        'branch_id'),
+    ('stock_movements',           'ingredients',     'ingredient_id'),
+    ('stock_movements',           'orders',          'order_id'),
+    ('stock_movements',           'users',           'created_by_id'),
+    ('recipe_lines',              'menu_items',      'menu_item_id'),
+    ('recipe_lines',              'ingredients',     'ingredient_id')
   ) AS t(child, parent, col)
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', 'trg_same_org_' || g.col, g.child);
@@ -134,6 +146,10 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS trg_payments_append_only ON payments;
 CREATE TRIGGER trg_payments_append_only BEFORE UPDATE OR DELETE ON payments
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+DROP TRIGGER IF EXISTS trg_stock_movements_append_only ON stock_movements;
+CREATE TRIGGER trg_stock_movements_append_only BEFORE UPDATE OR DELETE ON stock_movements
   FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
 -- A paid order's money columns are frozen.

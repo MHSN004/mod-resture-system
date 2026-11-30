@@ -44,7 +44,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   modifier_groups, modifier_options, menu_item_modifier_groups,
   dining_areas, dining_tables, order_counters,
   orders, order_items, order_item_modifiers,
-  expenses
+  expenses, ingredients, branch_stocks, recipe_lines
 TO app_rls;
 
 -- Tenants can read/update their own organization profile, read their subscription,
@@ -54,7 +54,7 @@ GRANT SELECT ON subscriptions TO app_rls;
 GRANT SELECT, INSERT ON subscription_payments TO app_rls;
 
 -- Append-only from the tenant's side.
-GRANT SELECT, INSERT ON payments, audit_logs TO app_rls;
+GRANT SELECT, INSERT ON payments, audit_logs, stock_movements TO app_rls;
 
 -- Refresh tokens are handled only on the owner connection (auth flow).
 REVOKE ALL ON refresh_tokens FROM app_rls;
@@ -72,7 +72,7 @@ BEGIN
     'dining_areas', 'dining_tables', 'order_counters',
     'orders', 'order_items', 'order_item_modifiers',
     'payments', 'audit_logs', 'subscriptions', 'subscription_payments',
-    'expenses'
+    'expenses', 'ingredients', 'branch_stocks', 'stock_movements', 'recipe_lines'
   ]
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);

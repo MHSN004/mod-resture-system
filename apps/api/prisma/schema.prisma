@@ -106,6 +106,21 @@ enum ExpenseCategory {
   OTHER
 }
 
+enum StockUnit {
+  KG
+  G
+  L
+  ML
+  PCS
+}
+
+enum StockMovementType {
+  PURCHASE
+  ADJUSTMENT
+  WASTE
+  SALE
+}
+
 enum PaymentMethod {
   CASH
   CARD
@@ -156,6 +171,7 @@ model Organization {
   modifierGroups       ModifierGroup[]
   auditLogs            AuditLog[]
   expenses             Expense[]
+  ingredients          Ingredient[]
 
   @@map("organizations")
 }
@@ -283,6 +299,8 @@ model Branch {
   orders       Order[]
   counters     OrderCounter[]
   expenses     Expense[]
+  stocks       BranchStock[]
+  movements    StockMovement[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -325,6 +343,7 @@ model MenuItem {
   category       MenuCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   branchSettings BranchMenuItem[]
   modifierGroups MenuItemModifierGroup[]
+  recipe         RecipeLine[]
 
   @@index([organizationId, categoryId])
   @@map("menu_items")
@@ -579,6 +598,80 @@ model Expense {
 
   @@index([organizationId, branchId, spentOn])
   @@map("expenses")
+}
+
+// ───────────────────────────── Inventory ─────────────────────────────
+// Ingredients are defined per organization; stock is kept per branch. Recipes say how much of each
+// ingredient one menu item uses; stock is deducted automatically when an order is paid.
+
+model Ingredient {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  unit           StockUnit
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stocks       BranchStock[]
+  movements    StockMovement[]
+  recipeLines  RecipeLine[]
+
+  @@unique([organizationId, name])
+  @@map("ingredients")
+}
+
+model BranchStock {
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  ingredientId   String   @map("ingredient_id") @db.Uuid
+  quantity       Decimal  @default(0) @db.Decimal(14, 3) // may go negative if sales outrun recorded purchases
+  lowStockLevel  Decimal  @default(0) @map("low_stock_level") @db.Decimal(14, 3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, ingredientId])
+  @@map("branch_stocks")
+}
+
+/// Append-only stock ledger. quantity is signed: + in (purchase), − out (sale, waste).
+model StockMovement {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  branchId       String            @map("branch_id") @db.Uuid
+  ingredientId   String            @map("ingredient_id") @db.Uuid
+  type           StockMovementType
+  quantity       Decimal           @db.Decimal(14, 3)
+  unitCost       Int?              @map("unit_cost") // paisa per unit (purchases)
+  totalCost      Int?              @map("total_cost") // paisa
+  orderId        String?           @map("order_id") @db.Uuid
+  note           String?
+  createdById    String?           @map("created_by_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, ingredientId, createdAt])
+  @@index([orderId])
+  @@map("stock_movements")
+}
+
+/// How much of an ingredient one unit of a menu item uses.
+model RecipeLine {
+  organizationId String  @map("organization_id") @db.Uuid
+  menuItemId     String  @map("menu_item_id") @db.Uuid
+  ingredientId   String  @map("ingredient_id") @db.Uuid
+  quantity       Decimal @db.Decimal(12, 3)
+
+  menuItem   MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@id([menuItemId, ingredientId])
+  @@map("recipe_lines")
 }
 
 // ───────────────────────────── Audit ─────────────────────────────
