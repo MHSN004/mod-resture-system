@@ -42,8 +42,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          # No pnpm-lock.yaml committed yet; re-enable caching once it is.
-          package-manager-cache: false
+          cache: pnpm
 
       - name: Install dependencies
         run: |
