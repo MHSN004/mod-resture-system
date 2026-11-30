@@ -20,6 +20,14 @@ describe('auth (e2e)', () => {
     expect(me.body.passwordHash).toBeUndefined();
   });
 
+  it('health is public and responses carry security headers', async () => {
+    const res = await ctx.http().get('/health').expect(200);
+    expect(res.body).toMatchObject({ status: 'ok', db: 'up' });
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  });
+
   it('rejects missing and bad tokens', async () => {
     await ctx.http().get('/auth/me').expect(401);
     await ctx.http().get('/auth/me').set(bearer('nope')).expect(401);
