@@ -10,7 +10,8 @@
     "start:prod": "pnpm db:deploy && node dist/main.js",
     "db:generate": "prisma generate",
     "db:deploy": "prisma db push --skip-generate && prisma db execute --file prisma/integrity.sql --schema prisma/schema.prisma && prisma db execute --file prisma/rls.sql --schema prisma/schema.prisma",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "db:seed": "node dist/seed.js"
   },
   "dependencies": {
     "@mrs/shared-types": "workspace:*",

@@ -101,10 +101,13 @@ Each item also has a kitchen status: `PENDING → PREPARING → READY → SERVED
 
 ## Phases
 
-1. ✅ **Foundation**: monorepo, schema, integrity + RLS, API/web bootstrap, CI.
-2. **Auth and accounts** (Argon2id, 15m JWT, rotating refresh with reuse detection), guards, super admin, organizations,
-   branches, staff, subscriptions, audit log.
-3. Menu, tables/QR, POS ordering, kitchen display (real-time).
-4. Billing, split payments, refunds, receipts, QR customer ordering.
-5. Reports (sales per branch, owner profit), expenses.
-6. Inventory, delivery, hardening, production launch.
+1. ✅ Foundation: monorepo, schema, integrity + RLS, API/web bootstrap, CI
+2. ✅ Auth and accounts: Argon2id, JWT + rotating refresh, guards, super admin, plans, signup/trial, branches, staff, subscriptions, audit
+3. ✅ Menu, branch prices, tables/QR, POS orders, kitchen flow, live events (SSE), customer QR ordering
+4. ✅ Discounts, split payments, cash change, refunds, receipts
+5. ✅ Expenses, sales and profit reports, dashboard
+6. ✅ Inventory (recipes, auto deduction, stock ledger, counts) and delivery
+7. ✅ Web app for every role + customer QR menu + super admin panel
+8. ✅ Hardening (security headers, rate limits), demo seed, deployment and user guides
+
+See [deployment.md](deployment.md) and [user-guide.md](user-guide.md).
