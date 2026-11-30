@@ -14,6 +14,7 @@ import { HealthController } from './health/health.controller';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
 import { OrgModule } from './org/org.module';
+import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PublicModule } from './public/public.module';
 import { StaffModule } from './staff/staff.module';
@@ -35,6 +36,7 @@ import { StaffModule } from './staff/staff.module';
     FloorModule,
     OrdersModule,
     PublicModule,
+    PaymentsModule,
   ],
   controllers: [HealthController],
   providers: [

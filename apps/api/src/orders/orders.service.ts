@@ -216,9 +216,8 @@ export class OrdersService {
   async cancel(tx: TenantTx, user: AuthUser, orderId: string, reason: string): Promise<OrderDetail> {
     const order = await this.load(tx, user, orderId);
     if (!ACTIVE.includes(order.status)) throw new BadRequestException('Order is already closed');
-    if (order.payments.some((p) => !p.isRefund)) {
-      throw new BadRequestException('This order has payments; refund them before cancelling');
-    }
+    const received = order.payments.reduce((sum, p) => sum + (p.isRefund ? -p.amount : p.amount), 0);
+    if (received > 0) throw new BadRequestException('This order has payments; refund them before cancelling');
     await tx.order.update({ where: { id: orderId }, data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: new Date() } });
     if (order.tableId) await this.freeTableIfIdle(tx, order.tableId);
     const detail = await this.detail(tx, orderId);
@@ -283,13 +282,15 @@ export class OrdersService {
   // ───────────── Internals ─────────────
 
   /** Recomputes totals (from billable items) and the derived order status. Paid/cancelled orders are left alone. */
-  async recompute(tx: TenantTx, orderId: string): Promise<OrderDetail> {
+  async recompute(tx: TenantTx, orderId: string, opts: { discount?: number } = {}): Promise<OrderDetail> {
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     if (order.status === 'PAID' || order.status === 'CANCELLED') return this.detail(tx, orderId);
 
+    // All money columns are written in one UPDATE so the database total CHECK always holds.
     const billable = order.items.filter((i) => i.kitchenStatus !== 'VOID' && !i.needsApproval);
     const subtotal = billable.reduce((s, i) => s + i.lineTotal, 0);
-    const bill = computeBill(subtotal, Math.min(order.discount, subtotal), order.serviceChargeBps, order.taxBps, order.deliveryFee);
+    const discount = opts.discount ?? order.discount;
+    const bill = computeBill(subtotal, Math.min(discount, subtotal), order.serviceChargeBps, order.taxBps, order.deliveryFee);
 
     let status: OrderStatus = order.status;
     if (order.status !== 'OPEN' && billable.length > 0) {
