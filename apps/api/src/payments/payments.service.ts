@@ -39,8 +39,7 @@ export class PaymentsService {
     if (netPaid(order.payments) > 0) throw new BadRequestException('Apply discounts before taking payment');
     const amount = input.type === 'AMOUNT' ? input.value : applyBps(order.subtotal, input.value);
     if (amount > order.subtotal) throw new BadRequestException('Discount is larger than the bill');
-    await tx.order.update({ where: { id: orderId }, data: { discount: amount } });
-    const detail = await this.orders.recompute(tx, orderId);
+    const detail = await this.orders.recompute(tx, orderId, { discount: amount });
     await this.audit.log(tx, user, {
       action: 'order.discount',
       entity: 'order',

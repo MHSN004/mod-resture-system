@@ -282,13 +282,15 @@ export class OrdersService {
   // ───────────── Internals ─────────────
 
   /** Recomputes totals (from billable items) and the derived order status. Paid/cancelled orders are left alone. */
-  async recompute(tx: TenantTx, orderId: string): Promise<OrderDetail> {
+  async recompute(tx: TenantTx, orderId: string, opts: { discount?: number } = {}): Promise<OrderDetail> {
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     if (order.status === 'PAID' || order.status === 'CANCELLED') return this.detail(tx, orderId);
 
+    // All money columns are written in one UPDATE so the database total CHECK always holds.
     const billable = order.items.filter((i) => i.kitchenStatus !== 'VOID' && !i.needsApproval);
     const subtotal = billable.reduce((s, i) => s + i.lineTotal, 0);
-    const bill = computeBill(subtotal, Math.min(order.discount, subtotal), order.serviceChargeBps, order.taxBps, order.deliveryFee);
+    const discount = opts.discount ?? order.discount;
+    const bill = computeBill(subtotal, Math.min(discount, subtotal), order.serviceChargeBps, order.taxBps, order.deliveryFee);
 
     let status: OrderStatus = order.status;
     if (order.status !== 'OPEN' && billable.length > 0) {
