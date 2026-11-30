@@ -216,9 +216,8 @@ export class OrdersService {
   async cancel(tx: TenantTx, user: AuthUser, orderId: string, reason: string): Promise<OrderDetail> {
     const order = await this.load(tx, user, orderId);
     if (!ACTIVE.includes(order.status)) throw new BadRequestException('Order is already closed');
-    if (order.payments.some((p) => !p.isRefund)) {
-      throw new BadRequestException('This order has payments; refund them before cancelling');
-    }
+    const received = order.payments.reduce((sum, p) => sum + (p.isRefund ? -p.amount : p.amount), 0);
+    if (received > 0) throw new BadRequestException('This order has payments; refund them before cancelling');
     await tx.order.update({ where: { id: orderId }, data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: new Date() } });
     if (order.tableId) await this.freeTableIfIdle(tx, order.tableId);
     const detail = await this.detail(tx, orderId);
