@@ -54,11 +54,11 @@ jobs:
             pnpm install --no-frozen-lockfile
           fi
 
+      - name: Typecheck (all errors at once)
+        run: pnpm typecheck --continue
+
       - name: Build (shared, api, web)
         run: pnpm build
-
-      - name: Typecheck
-        run: pnpm typecheck
 
       - name: Apply database schema + integrity + RLS
         run: pnpm db:deploy

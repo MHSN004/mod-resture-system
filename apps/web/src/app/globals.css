@@ -1,16 +1,39 @@
 @import 'tailwindcss';
 
-/* Brand tokens: placeholder until the brand name and logo are decided. */
+/* Brand tokens: placeholder palette until the brand name and logo are decided. */
 @theme {
   --color-brand-50: #fff7ed;
+  --color-brand-100: #ffedd5;
+  --color-brand-200: #fed7aa;
+  --color-brand-300: #fdba74;
+  --color-brand-400: #fb923c;
   --color-brand-500: #f97316;
   --color-brand-600: #ea580c;
+  --color-brand-700: #c2410c;
+  --color-brand-800: #9a3412;
+  --color-brand-900: #7c2d12;
   --color-ink-900: #0f172a;
-  --color-ink-600: #475569;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-ink-700: #334155;
+  --color-ink-600: #64748b;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 }
 
 html,
 body {
-  @apply bg-slate-50 text-ink-900 antialiased;
+  @apply text-ink-900 antialiased;
+  background:
+    radial-gradient(1200px 600px at 100% -10%, #ffedd5 0%, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #e0f2fe 0%, transparent 55%),
+    #f8fafc;
+  background-attachment: fixed;
+}
+
+@media print {
+  html,
+  body {
+    background: white !important;
+  }
+  .no-print {
+    display: none !important;
+  }
 }
