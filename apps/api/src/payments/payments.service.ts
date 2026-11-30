@@ -3,6 +3,7 @@ import { applyBps, type PaymentMethod } from '@mrs/shared-types';
 import { AuditService } from '../audit/audit.service';
 import { assertBranchAccess } from '../common/access';
 import type { AuthUser } from '../common/auth-user';
+import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, type OrderDetail } from '../orders/orders.service';
 import type { TenantTx } from '../prisma/prisma.service';
 
@@ -31,6 +32,7 @@ export class PaymentsService {
   constructor(
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
+    private readonly inventory: InventoryService,
   ) {}
 
   async discount(tx: TenantTx, user: AuthUser, orderId: string, input: DiscountInput): Promise<OrderDetail> {
@@ -92,6 +94,7 @@ export class PaymentsService {
     if (fullyPaid) {
       await tx.order.update({ where: { id: orderId }, data: { status: 'PAID', paidAt: new Date() } });
       if (order.tableId) await this.orders.freeTableIfIdle(tx, order.tableId);
+      await this.inventory.deductForOrder(tx, order, user.id);
     }
     await this.audit.log(tx, user, {
       action: fullyPaid ? 'order.paid' : 'order.partial_payment',

@@ -10,6 +10,10 @@ export const SUPER_ADMIN = { email: 'admin@platform.test', password: 'super-admi
 
 const TABLES = [
   'audit_logs',
+  'stock_movements',
+  'branch_stocks',
+  'recipe_lines',
+  'ingredients',
   'expenses',
   'payments',
   'order_item_modifiers',
