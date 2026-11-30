@@ -29,7 +29,8 @@ BEGIN
     ('order_items',         'order_items_qty_chk',        'quantity >= 1 AND unit_price >= 0'),
     ('order_items',         'order_items_line_chk',       'line_total = unit_price * quantity'),
     ('payments',            'payments_amount_chk',        'amount > 0 AND (tendered IS NULL OR tendered >= amount)'),
-    ('payments',            'payments_refund_link_chk',   'is_refund = (refund_of_id IS NOT NULL)')
+    ('payments',            'payments_refund_link_chk',   'is_refund = (refund_of_id IS NOT NULL)'),
+    ('expenses',            'expenses_amount_chk',        'amount > 0')
   ) AS t(tbl, name, expr)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = c.name) THEN
@@ -97,7 +98,9 @@ BEGIN
     ('order_item_modifiers',      'order_items',     'order_item_id'),
     ('payments',                  'orders',          'order_id'),
     ('payments',                  'branches',        'branch_id'),
-    ('payments',                  'users',           'received_by_id')
+    ('payments',                  'users',           'received_by_id'),
+    ('expenses',                  'branches',        'branch_id'),
+    ('expenses',                  'users',           'created_by_id')
   ) AS t(child, parent, col)
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', 'trg_same_org_' || g.col, g.child);

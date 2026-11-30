@@ -43,7 +43,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   menu_categories, menu_items, branch_menu_items,
   modifier_groups, modifier_options, menu_item_modifier_groups,
   dining_areas, dining_tables, order_counters,
-  orders, order_items, order_item_modifiers
+  orders, order_items, order_item_modifiers,
+  expenses
 TO app_rls;
 
 -- Tenants can read/update their own organization profile, read their subscription,
@@ -70,7 +71,8 @@ BEGIN
     'modifier_groups', 'modifier_options', 'menu_item_modifier_groups',
     'dining_areas', 'dining_tables', 'order_counters',
     'orders', 'order_items', 'order_item_modifiers',
-    'payments', 'audit_logs', 'subscriptions', 'subscription_payments'
+    'payments', 'audit_logs', 'subscriptions', 'subscription_payments',
+    'expenses'
   ]
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);

@@ -94,6 +94,18 @@ enum DeliveryStatus {
   DELIVERED
 }
 
+enum ExpenseCategory {
+  INGREDIENTS
+  SALARIES
+  RENT
+  UTILITIES
+  GAS
+  MAINTENANCE
+  MARKETING
+  SUPPLIES
+  OTHER
+}
+
 enum PaymentMethod {
   CASH
   CARD
@@ -143,6 +155,7 @@ model Organization {
   menuItems            MenuItem[]
   modifierGroups       ModifierGroup[]
   auditLogs            AuditLog[]
+  expenses             Expense[]
 
   @@map("organizations")
 }
@@ -269,6 +282,7 @@ model Branch {
   menuItems    BranchMenuItem[]
   orders       Order[]
   counters     OrderCounter[]
+  expenses     Expense[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -541,6 +555,30 @@ model Payment {
   @@index([orderId])
   @@index([organizationId, branchId, createdAt])
   @@map("payments")
+}
+
+// ───────────────────────────── Expenses ─────────────────────────────
+
+/** Money going out of a branch (owner profit = sales - tax - refunds - expenses). */
+model Expense {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  branchId       String          @map("branch_id") @db.Uuid
+  category       ExpenseCategory
+  amount         Int // paisa
+  spentOn        DateTime        @map("spent_on") @db.Date
+  method         PaymentMethod?
+  vendor         String?
+  note           String?
+  createdById    String?         @map("created_by_id") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, branchId, spentOn])
+  @@map("expenses")
 }
 
 // ───────────────────────────── Audit ─────────────────────────────
