@@ -26,7 +26,7 @@ describe('reports (e2e)', () => {
     owner = await signupOwner(ctx, 'Tikka Town');
     b1 = (await ctx.http().post('/branches').set(auth()).send({ name: 'Clifton', code: 'CLF', city: 'Karachi', taxBps: 1000 }).expect(201)).body.id;
     b2 = (await ctx.http().post('/branches').set(auth()).send({ name: 'Saddar', code: 'SDR', city: 'Karachi', taxBps: 1000 }).expect(201)).body.id;
-    await ctx.http().post('/staff').set(auth()).send({ name: 'M', email: 'm@tt.pk', password: 'password-123', role: 'MANAGER', branchIds: [b1] }).expect(201);
+    await ctx.http().post('/staff').set(auth()).send({ name: 'Manager Moin', email: 'm@tt.pk', password: 'password-123', role: 'MANAGER', branchIds: [b1] }).expect(201);
     manager = (await login(ctx, 'm@tt.pk', 'password-123')).accessToken;
     const cat = await ctx.http().post('/menu/categories').set(auth()).send({ name: 'BBQ' }).expect(201);
     itemId = (await ctx.http().post('/menu/items').set(auth()).send({ categoryId: cat.body.id, name: 'Seekh Kabab', price: 500 }).expect(201)).body.id;
