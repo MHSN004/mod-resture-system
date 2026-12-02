@@ -1,4 +1,4 @@
-# Restaurant System (mod-resture-system)
+# Restaurant Hub (mod-resture-system)
 
 Multi-tenant, multi-branch restaurant SaaS for Pakistan: POS counter billing, customer QR table ordering, live
 kitchen display, deliveries, inventory with recipes, expenses and profit reports. Money in PKR (stored as paisa),

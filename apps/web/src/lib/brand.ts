@@ -5,7 +5,7 @@
  *  - change name / tagline below
  */
 export const BRAND = {
-  name: 'Restaurant System',
+  name: 'Restaurant Hub',
   tagline: 'Restaurant management',
   logoSrc: '/brand/logo.svg',
 };

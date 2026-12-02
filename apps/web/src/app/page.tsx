@@ -49,7 +49,23 @@ export default function Home() {
         </nav>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-10 text-center sm:pt-20">
+      <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
+        <div className="glass-strong overflow-hidden rounded-3xl p-2 shadow-2xl shadow-brand-600/10">
+          <video
+            className="aspect-video w-full rounded-2xl bg-white object-cover"
+            src="/demo/restaurant-hub-demo.mp4"
+            poster="/demo/poster.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            controls
+            preload="metadata"
+          />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-10 text-center sm:pt-14">
         <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">Made for restaurants in Pakistan · PKR · JazzCash · Easypaisa</span>
         <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">
           Run every branch of your restaurant <span className="bg-gradient-to-r from-brand-500 to-brand-700 bg-clip-text text-transparent">from one place</span>
