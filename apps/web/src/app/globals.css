@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Brand tokens: placeholder palette until the brand name and logo are decided. */
+/* Brand tokens: swap these when the final brand colours are decided. */
 @theme {
   --color-brand-50: #fff7ed;
   --color-brand-100: #ffedd5;
@@ -21,11 +21,37 @@
 html,
 body {
   @apply text-ink-900 antialiased;
-  background:
-    radial-gradient(1200px 600px at 100% -10%, #ffedd5 0%, transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, #e0f2fe 0%, transparent 55%),
-    #f8fafc;
+  background-color: #f6f3ef;
+  background-image:
+    radial-gradient(900px 600px at 0% 0%, rgba(251, 146, 60, 0.28), transparent 60%),
+    radial-gradient(800px 600px at 100% 0%, rgba(56, 189, 248, 0.22), transparent 60%),
+    radial-gradient(900px 700px at 100% 100%, rgba(167, 139, 250, 0.2), transparent 60%),
+    radial-gradient(700px 500px at 0% 100%, rgba(52, 211, 153, 0.16), transparent 60%);
   background-attachment: fixed;
+}
+
+/* Glass surfaces */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.55);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.65);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.6) inset,
+    0 10px 30px -12px rgb(15 23 42 / 0.18);
+}
+@utility glass-strong {
+  background-color: rgb(255 255 255 / 0.78);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 20px 50px -20px rgb(15 23 42 / 0.3);
+}
+
+::selection {
+  background: rgb(251 146 60 / 0.3);
 }
 
 @media print {

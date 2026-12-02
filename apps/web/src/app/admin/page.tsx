@@ -53,7 +53,7 @@ export default function AdminHome() {
         </Card>
       )}
       <Card title="Newest restaurants" className="mt-6" actions={<Link href="/admin/restaurants" className="text-sm font-medium text-brand-600">All →</Link>}>
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-white/70 text-sm">
           {orgs.slice(0, 8).map((o) => (
             <li key={o.id} className="flex justify-between py-2">
               <span>{o.name}</span>

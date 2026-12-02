@@ -1,69 +1,113 @@
 'use client';
 
-import type { Permission } from '@mrs/shared-types';
+import type { Permission, Role } from '@mrs/shared-types';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { BRAND } from '../lib/brand';
 import { day, label } from '../lib/format';
 import { homeFor, useSession } from '../lib/session';
-import { Badge, Loading, Select } from './ui';
+import { Icon, type IconName } from './icons';
+import { Loading, Select } from './ui';
 
-export interface NavItem {
+interface Page {
   href: string;
   label: string;
-  icon: string;
+  icon: IconName;
   perm?: Permission;
-  ownerOnly?: boolean;
-  needsBranch?: boolean;
+}
+interface Section {
+  label: string;
+  icon: IconName;
+  pages: Page[];
 }
 
-export const APP_NAV: { section: string; items: NavItem[] }[] = [
+/** Owner and manager: 7 groups instead of 16 links. Pages inside a group show as tabs. */
+const APP_SECTIONS: Section[] = [
+  { label: 'Home', icon: 'home', pages: [{ href: '/app', label: 'Today', icon: 'home', perm: 'reports.sales' }] },
   {
-    section: 'Service',
-    items: [
-      { href: '/app', label: 'Dashboard', icon: '◧', perm: 'reports.sales' },
-      { href: '/app/pos', label: 'POS', icon: '▣', perm: 'payments.collect', needsBranch: true },
-      { href: '/app/floor', label: 'Floor & tables', icon: '▦', perm: 'orders.create', needsBranch: true },
-      { href: '/app/kitchen', label: 'Kitchen', icon: '♨', perm: 'orders.kitchen', needsBranch: true },
-      { href: '/app/orders', label: 'Orders', icon: '☰', perm: 'orders.create', needsBranch: true },
-      { href: '/app/deliveries', label: 'Deliveries', icon: '➤', perm: 'orders.create', needsBranch: true },
+    label: 'Service',
+    icon: 'service',
+    pages: [
+      { href: '/app/pos', label: 'POS', icon: 'pos', perm: 'payments.collect' },
+      { href: '/app/floor', label: 'Tables', icon: 'floor', perm: 'orders.create' },
+      { href: '/app/kitchen', label: 'Kitchen', icon: 'kitchen', perm: 'orders.kitchen' },
+      { href: '/app/orders', label: 'Orders', icon: 'orders', perm: 'orders.create' },
+      { href: '/app/deliveries', label: 'Delivery', icon: 'delivery', perm: 'orders.create' },
+    ],
+  },
+  { label: 'Menu', icon: 'menu', pages: [{ href: '/app/menu', label: 'Menu', icon: 'menu', perm: 'menu.manage' }] },
+  { label: 'Stock', icon: 'stock', pages: [{ href: '/app/inventory', label: 'Stock', icon: 'stock', perm: 'inventory.manage' }] },
+  {
+    label: 'Money',
+    icon: 'money',
+    pages: [
+      { href: '/app/reports', label: 'Reports', icon: 'money', perm: 'reports.sales' },
+      { href: '/app/expenses', label: 'Expenses', icon: 'money', perm: 'expenses.manage' },
     ],
   },
   {
-    section: 'Manage',
-    items: [
-      { href: '/app/menu', label: 'Menu', icon: '❖', perm: 'menu.manage' },
-      { href: '/app/tables', label: 'Tables & QR', icon: '⌗', perm: 'tables.manage', needsBranch: true },
-      { href: '/app/inventory', label: 'Inventory', icon: '▤', perm: 'inventory.manage', needsBranch: true },
-      { href: '/app/expenses', label: 'Expenses', icon: '₨', perm: 'expenses.manage' },
-      { href: '/app/reports', label: 'Reports', icon: '◔', perm: 'reports.sales' },
-      { href: '/app/staff', label: 'Staff', icon: '☺', perm: 'staff.manage' },
+    label: 'Team & setup',
+    icon: 'team',
+    pages: [
+      { href: '/app/staff', label: 'Staff', icon: 'team', perm: 'staff.manage' },
+      { href: '/app/tables', label: 'Tables & QR', icon: 'floor', perm: 'tables.manage' },
+      { href: '/app/branches', label: 'Branches', icon: 'platform', perm: 'branch.manage' },
     ],
   },
   {
-    section: 'Business',
-    items: [
-      { href: '/app/branches', label: 'Branches', icon: '⌂', perm: 'branch.manage' },
-      { href: '/app/subscription', label: 'Subscription', icon: '★', perm: 'org.settings' },
-      { href: '/app/audit', label: 'Activity log', icon: '⏱', perm: 'audit.read' },
-      { href: '/app/settings', label: 'Settings', icon: '⚙' },
+    label: 'Account',
+    icon: 'settings',
+    pages: [
+      { href: '/app/settings', label: 'My account', icon: 'settings' },
+      { href: '/app/subscription', label: 'Subscription', icon: 'settings', perm: 'org.settings' },
+      { href: '/app/audit', label: 'Activity', icon: 'orders', perm: 'audit.read' },
     ],
   },
 ];
 
-export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
+const ADMIN_SECTIONS: Section[] = [
+  { label: 'Overview', icon: 'home', pages: [{ href: '/admin', label: 'Overview', icon: 'home' }] },
   {
-    section: 'Platform',
-    items: [
-      { href: '/admin', label: 'Overview', icon: '◧' },
-      { href: '/admin/restaurants', label: 'Restaurants', icon: '⌂' },
-      { href: '/admin/payments', label: 'Subscription payments', icon: '₨' },
-      { href: '/admin/plans', label: 'Plans', icon: '★' },
-      { href: '/admin/audit', label: 'Activity log', icon: '⏱' },
-      { href: '/app/settings', label: 'My account', icon: '⚙' },
+    label: 'Restaurants',
+    icon: 'platform',
+    pages: [
+      { href: '/admin/restaurants', label: 'Restaurants', icon: 'platform' },
+      { href: '/admin/payments', label: 'Payments', icon: 'money' },
+    ],
+  },
+  { label: 'Plans', icon: 'stock', pages: [{ href: '/admin/plans', label: 'Plans', icon: 'stock' }] },
+  {
+    label: 'Account',
+    icon: 'settings',
+    pages: [
+      { href: '/app/settings', label: 'My account', icon: 'settings' },
+      { href: '/admin/audit', label: 'Activity', icon: 'orders' },
     ],
   },
 ];
+
+/** Staff screens: only what the job needs. */
+const STAFF_PAGES: Partial<Record<Role, Page[]>> = {
+  CASHIER: [
+    { href: '/app/pos', label: 'POS', icon: 'pos' },
+    { href: '/app/orders', label: 'Orders', icon: 'orders' },
+    { href: '/app/deliveries', label: 'Delivery', icon: 'delivery' },
+    { href: '/app/settings', label: 'Me', icon: 'settings' },
+  ],
+  WAITER: [
+    { href: '/app/floor', label: 'Tables', icon: 'floor' },
+    { href: '/app/orders', label: 'Orders', icon: 'orders' },
+    { href: '/app/deliveries', label: 'Delivery', icon: 'delivery' },
+    { href: '/app/settings', label: 'Me', icon: 'settings' },
+  ],
+  KITCHEN: [
+    { href: '/app/kitchen', label: 'Kitchen', icon: 'kitchen' },
+    { href: '/app/settings', label: 'Me', icon: 'settings' },
+  ],
+};
+
+const isActive = (href: string, path: string) => href === path || (href !== '/app' && href !== '/admin' && path.startsWith(href + '/')) || (href !== '/app' && href !== '/admin' && path === href);
 
 function useGuard(kind: 'app' | 'admin') {
   const { user, loading } = useSession();
@@ -73,129 +117,216 @@ function useGuard(kind: 'app' | 'admin') {
     if (!user) router.replace('/login');
     else if (kind === 'admin' && user.role !== 'SUPER_ADMIN') router.replace(homeFor(user));
   }, [user, loading, kind, router]);
-  return { ready: !loading && !!user && (kind === 'app' || user.role === 'SUPER_ADMIN') };
+  return !loading && !!user && (kind === 'app' || user.role === 'SUPER_ADMIN');
 }
 
-export function AppShell({ kind, children }: { kind: 'app' | 'admin'; children: ReactNode }) {
-  const { ready } = useGuard(kind);
-  const { user, can, branches, branchId, setBranchId, logout } = useSession();
+export function Logo({ compact }: { compact?: boolean }) {
+  const { user } = useSession();
+  return (
+    <span className="flex items-center gap-2.5">
+      <img src={BRAND.logoSrc} alt="" className="h-9 w-9 rounded-xl shadow-md shadow-brand-600/20" />
+      {!compact && (
+        <span className="leading-tight">
+          <span className="block max-w-[11rem] truncate font-bold">{user?.organization?.name ?? BRAND.name}</span>
+          <span className="block text-xs text-ink-600">{user?.organization ? BRAND.name : BRAND.tagline}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function BranchPicker() {
+  const { branches, branchId, setBranchId } = useSession();
+  if (branches.length === 0) return null;
+  if (branches.length === 1) return <span className="glass rounded-xl px-3 py-1.5 text-sm font-medium">{branches[0]!.name}</span>;
+  return (
+    <Select value={branchId ?? ''} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch" className="!w-auto !py-1.5">
+      {branches.map((b) => (
+        <option key={b.id} value={b.id}>
+          {b.name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+function SubscriptionBanner() {
+  const { user, can } = useSession();
+  const sub = user?.organization?.subscription;
+  if (!sub) return null;
+  const expired = new Date(sub.currentPeriodEnd).getTime() < Date.now();
+  const daysLeft = Math.ceil((new Date(sub.currentPeriodEnd).getTime() - Date.now()) / 86_400_000);
+  if (!expired && !(sub.status === 'TRIAL' && daysLeft <= 7)) return null;
+  return (
+    <div className={`no-print mx-auto mb-4 flex max-w-7xl flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-sm ${expired ? 'bg-red-600 text-white' : 'glass text-sky-900'}`}>
+      <span>
+        {expired
+          ? `Subscription ended on ${day(sub.currentPeriodEnd)}. You can view data and settle bills, but cannot take new orders.`
+          : `Free trial: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left.`}
+      </span>
+      {can('org.settings') && (
+        <Link href="/app/subscription" className={`rounded-lg px-3 py-1 font-semibold ${expired ? 'bg-white text-red-700' : 'bg-white/80'}`}>
+          {expired ? 'Renew now' : 'Choose a plan'}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function UserChip({ onDark }: { onDark?: boolean }) {
+  const { user, logout } = useSession();
+  if (!user) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <span className={`hidden text-right text-xs leading-tight sm:block ${onDark ? 'text-white/80' : 'text-ink-600'}`}>
+        <span className={`block text-sm font-semibold ${onDark ? 'text-white' : 'text-ink-900'}`}>{user.name}</span>
+        {label(user.role)}
+      </span>
+      <button onClick={() => void logout()} className="glass grid h-9 w-9 place-items-center rounded-xl text-ink-700 hover:text-red-600" title="Sign out" aria-label="Sign out">
+        <Icon name="logout" className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/** Kitchen, waiter, cashier: one top bar with their few screens, bottom tabs on phones. */
+function StaffShell({ pages, children }: { pages: Page[]; children: ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <div className="min-h-screen pb-20 md:pb-0">
+      <header className="no-print sticky top-0 z-30 px-3 pt-3 sm:px-4">
+        <div className="glass mx-auto flex max-w-7xl items-center gap-3 rounded-2xl px-3 py-2">
+          <Logo />
+          <nav className="ml-4 hidden gap-1 md:flex">
+            {pages.map((p) => (
+              <Link
+                key={p.href}
+                href={p.href}
+                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive(p.href, pathname) ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-700 hover:bg-white/60'}`}
+              >
+                <Icon name={p.icon} className="h-4 w-4" />
+                {p.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <BranchPicker />
+            <UserChip />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl p-3 sm:p-5">
+        <SubscriptionBanner />
+        {children}
+      </main>
+      <nav className="no-print fixed inset-x-3 bottom-3 z-30 md:hidden">
+        <div className="glass-strong flex justify-around rounded-2xl p-1.5">
+          {pages.map((p) => (
+            <Link key={p.href} href={p.href} className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium ${isActive(p.href, pathname) ? 'bg-brand-600 text-white' : 'text-ink-700'}`}>
+              <Icon name={p.icon} className="h-5 w-5" />
+              {p.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+/** Owner, manager and platform admin: short sidebar of groups + tabs inside each group. */
+function FullShell({ sections, children }: { sections: Section[]; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
-
-  if (!ready || !user) return <Loading />;
-  const nav = (kind === 'admin' || user.role === 'SUPER_ADMIN' ? ADMIN_NAV : APP_NAV)
-    .map((s) => ({ ...s, items: s.items.filter((i) => (!i.perm || can(i.perm)) && (!i.ownerOnly || user.role === 'OWNER')) }))
-    .filter((s) => s.items.length);
-  const sub = user.organization?.subscription;
-  const expired = sub ? new Date(sub.currentPeriodEnd).getTime() < Date.now() : false;
+  const current = sections.find((s) => s.pages.some((p) => isActive(p.href, pathname)));
 
   const sidebar = (
-    <nav className="flex h-full flex-col gap-6 p-4">
-      <Link href={homeFor(user)} className="flex items-center gap-2 px-2">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 font-bold text-white shadow-md shadow-brand-600/30">R</span>
-        <span className="leading-tight">
-          <span className="block font-bold">{user.organization?.name ?? 'Platform admin'}</span>
-          <span className="block text-xs text-ink-600">Restaurant System</span>
-        </span>
+    <nav className="flex h-full flex-col gap-5 p-4">
+      <Link href={sections[0]?.pages[0]?.href ?? '/app'} className="px-1">
+        <Logo />
       </Link>
-
-      {kind === 'app' && user.organizationId && branches.length > 0 && (
-        <div className="px-2">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-600">Branch</div>
-          <Select value={branchId ?? ''} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name} ({b.code})
-              </option>
-            ))}
-          </Select>
-        </div>
-      )}
-
-      <div className="flex-1 space-y-5 overflow-y-auto">
-        {nav.map((s) => (
-          <div key={s.section}>
-            <div className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-ink-600">{s.section}</div>
-            <ul className="space-y-0.5">
-              {s.items.map((i) => {
-                const active = i.href === pathname || (i.href !== '/app' && i.href !== '/admin' && pathname.startsWith(i.href));
-                return (
-                  <li key={i.href}>
-                    <Link
-                      href={i.href}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                        active ? 'bg-brand-600 text-white shadow-sm shadow-brand-600/30' : 'text-ink-700 hover:bg-white/80'
-                      }`}
-                    >
-                      <span className="w-4 text-center opacity-80">{i.icon}</span>
-                      {i.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-3">
-        <div className="truncate text-sm font-semibold">{user.name}</div>
-        <div className="mb-2 flex items-center gap-2 text-xs text-ink-600">
-          <Badge color="brand">{label(user.role)}</Badge>
-          <span className="truncate">{user.email}</span>
-        </div>
-        <button onClick={() => void logout()} className="w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50">
-          Sign out
-        </button>
+      <ul className="flex-1 space-y-1">
+        {sections.map((s) => {
+          const active = s === current;
+          return (
+            <li key={s.label}>
+              <Link
+                href={s.pages[0]!.href}
+                className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition ${
+                  active ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-lg shadow-brand-600/25' : 'text-ink-700 hover:bg-white/70'
+                }`}
+              >
+                <Icon name={s.icon} />
+                {s.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="px-1">
+        <UserChip />
       </div>
     </nav>
   );
 
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className="no-print hidden w-64 shrink-0 border-r border-slate-200/70 bg-white/50 backdrop-blur-xl lg:block lg:h-screen lg:sticky lg:top-0">{sidebar}</aside>
+    <div className="min-h-screen p-0 lg:flex lg:gap-4 lg:p-4">
+      <aside className="no-print glass hidden w-60 shrink-0 rounded-3xl lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-2rem)]">{sidebar}</aside>
       {open && (
-        <div className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-72 bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)}>
+          <aside className="glass-strong m-3 h-[calc(100%-1.5rem)] w-72 rounded-3xl" onClick={(e) => e.stopPropagation()}>
             {sidebar}
           </aside>
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200/70 bg-white/70 px-4 py-3 backdrop-blur-xl lg:hidden">
-          <button onClick={() => setOpen(true)} className="rounded-lg border border-slate-200 px-2.5 py-1.5" aria-label="Menu">
-            ☰
-          </button>
-          <span className="font-semibold">{user.organization?.name ?? 'Platform admin'}</span>
-        </header>
-        {kind === 'app' && sub && (expired || sub.status === 'TRIAL') && (
-          <div className={`no-print px-4 py-2 text-center text-sm ${expired ? 'bg-red-600 text-white' : 'bg-sky-50 text-sky-800'}`}>
-            {expired ? (
-              <>
-                Your subscription ended on {day(sub.currentPeriodEnd)}. You can view data and settle bills, but cannot add new orders or records.{' '}
-                {can('org.settings') && (
-                  <Link href="/app/subscription" className="font-semibold underline">
-                    Renew now
+        <header className="no-print sticky top-0 z-30 px-3 pt-3 lg:static lg:p-0">
+          <div className="glass flex items-center gap-2 rounded-2xl px-3 py-2 lg:mb-4">
+            <button onClick={() => setOpen(true)} className="grid h-9 w-9 place-items-center rounded-xl hover:bg-white/60 lg:hidden" aria-label="Menu">
+              <Icon name="menuBars" />
+            </button>
+            {current && current.pages.length > 1 ? (
+              <nav className="flex gap-1 overflow-x-auto">
+                {current.pages.map((p) => (
+                  <Link
+                    key={p.href}
+                    href={p.href}
+                    className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-medium transition ${isActive(p.href, pathname) ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-700 hover:bg-white/60'}`}
+                  >
+                    <Icon name={p.icon} className="h-4 w-4" />
+                    {p.label}
                   </Link>
-                )}
-              </>
+                ))}
+              </nav>
             ) : (
-              <>
-                Free trial on the {sub.plan.name} plan until {day(sub.currentPeriodEnd)}.{' '}
-                {can('org.settings') && (
-                  <Link href="/app/subscription" className="font-semibold underline">
-                    Choose a plan
-                  </Link>
-                )}
-              </>
+              <span className="px-1 font-semibold">{current?.pages[0]?.label ?? ''}</span>
             )}
+            <div className="ml-auto">
+              <BranchPicker />
+            </div>
           </div>
-        )}
-        <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">{children}</main>
+        </header>
+        <main className="mx-auto max-w-7xl p-3 sm:p-5 lg:p-0">
+          <SubscriptionBanner />
+          {children}
+        </main>
       </div>
     </div>
   );
+}
+
+export function AppShell({ kind, children }: { kind: 'app' | 'admin'; children: ReactNode }) {
+  const ready = useGuard(kind);
+  const { user, can } = useSession();
+  if (!ready || !user) return <Loading />;
+
+  const staffPages = STAFF_PAGES[user.role];
+  if (kind === 'app' && staffPages) return <StaffShell pages={staffPages}>{children}</StaffShell>;
+
+  const sections = (kind === 'admin' || user.role === 'SUPER_ADMIN' ? ADMIN_SECTIONS : APP_SECTIONS)
+    .map((s) => ({ ...s, pages: s.pages.filter((p) => !p.perm || can(p.perm)) }))
+    .filter((s) => s.pages.length > 0);
+  return <FullShell sections={sections}>{children}</FullShell>;
 }
 
 /** For pages that work on one branch. */
@@ -203,7 +334,7 @@ export function NeedsBranch({ children }: { children: ReactNode }) {
   const { branchId, can } = useSession();
   if (!branchId) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
+      <div className="glass rounded-3xl p-10 text-center">
         <p className="font-medium">No branch yet</p>
         <p className="mt-1 text-sm text-ink-600">
           {can('branch.manage') ? (

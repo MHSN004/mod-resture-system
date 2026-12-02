@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { BRAND } from '../lib/brand';
 import { pkr } from '../lib/format';
 import { homeFor, useSession } from '../lib/session';
 import type { Plan } from '../lib/types';
@@ -25,10 +26,10 @@ export default function Home() {
 
   return (
     <div>
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+      <header className="glass mx-auto mt-4 flex max-w-6xl items-center justify-between rounded-2xl px-5 py-3">
         <div className="flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 font-bold text-white">R</span>
-          <span className="font-bold">Restaurant System</span>
+          <img src={BRAND.logoSrc} alt="" className="h-9 w-9 rounded-xl" />
+          <span className="font-bold">{BRAND.name}</span>
         </div>
         <nav className="flex items-center gap-2">
           {user ? (
@@ -48,7 +49,23 @@ export default function Home() {
         </nav>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-10 text-center sm:pt-20">
+      <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
+        <div className="glass-strong overflow-hidden rounded-3xl p-2 shadow-2xl shadow-brand-600/10">
+          <video
+            className="aspect-video w-full rounded-2xl bg-white object-cover"
+            src="/demo/restaurant-hub-demo.mp4"
+            poster="/demo/poster.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            controls
+            preload="metadata"
+          />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-10 text-center sm:pt-14">
         <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">Made for restaurants in Pakistan · PKR · JazzCash · Easypaisa</span>
         <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">
           Run every branch of your restaurant <span className="bg-gradient-to-r from-brand-500 to-brand-700 bg-clip-text text-transparent">from one place</span>
@@ -60,7 +77,7 @@ export default function Home() {
           <Link href="/signup" className="rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white shadow-lg shadow-brand-600/30">
             Start free trial
           </Link>
-          <Link href="/login" className="rounded-xl border border-slate-200 bg-white px-6 py-3 font-semibold">
+          <Link href="/login" className="rounded-xl border border-white/70 bg-white/70 px-6 py-3 font-semibold">
             Sign in
           </Link>
         </div>
@@ -68,7 +85,7 @@ export default function Home() {
 
       <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-20 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f) => (
-          <div key={f.title} className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-sm backdrop-blur">
+          <div key={f.title} className="glass rounded-3xl p-6">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-lg text-brand-600">{f.icon}</div>
             <h3 className="mt-4 font-semibold">{f.title}</h3>
             <p className="mt-1 text-sm text-ink-600">{f.text}</p>
@@ -82,7 +99,7 @@ export default function Home() {
           <p className="mt-2 text-center text-ink-600">Every plan includes every feature. Pick by branches and staff.</p>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {plans.map((p) => (
-              <div key={p.id} className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+              <div key={p.id} className="flex flex-col glass rounded-3xl p-6">
                 <h3 className="font-semibold">{p.name}</h3>
                 <div className="mt-2 text-3xl font-extrabold">
                   {pkr(p.monthlyPrice)}
@@ -103,7 +120,7 @@ export default function Home() {
         </section>
       )}
 
-      <footer className="border-t border-slate-200/70 py-8 text-center text-xs text-ink-600">© {new Date().getFullYear()} Restaurant System</footer>
+      <footer className="border-t border-slate-200/70 py-8 text-center text-xs text-ink-600">© {new Date().getFullYear()} {BRAND.name}</footer>
     </div>
   );
 }

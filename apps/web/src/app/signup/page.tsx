@@ -41,7 +41,7 @@ function SignupForm() {
 
   if (plans === null) return <Loading />;
   return (
-    <form onSubmit={submit} className="w-full max-w-2xl space-y-5 rounded-3xl border border-slate-200/80 bg-white/90 p-8 shadow-xl backdrop-blur">
+    <form onSubmit={submit} className="w-full max-w-2xl space-y-5 glass-strong rounded-3xl p-8 shadow-xl backdrop-blur">
       <div>
         <h1 className="text-2xl font-bold">Start your free trial</h1>
         <p className="text-sm text-ink-600">No card needed. Add your branches, menu and staff in minutes.</p>
@@ -55,7 +55,7 @@ function SignupForm() {
               type="button"
               key={p.id}
               onClick={() => setPlanId(p.id)}
-              className={`rounded-2xl border p-4 text-left transition ${planId === p.id ? 'border-brand-500 bg-brand-50 ring-4 ring-brand-500/15' : 'border-slate-200 bg-white hover:border-slate-300'}`}
+              className={`rounded-2xl border p-4 text-left transition ${planId === p.id ? 'border-brand-500 bg-brand-50 ring-4 ring-brand-500/15' : 'border-white/70 bg-white/70 hover:border-slate-300'}`}
             >
               <div className="font-semibold">{p.name}</div>
               <div className="text-lg font-bold">{pkr(p.monthlyPrice)}<span className="text-xs font-normal text-ink-600">/mo</span></div>

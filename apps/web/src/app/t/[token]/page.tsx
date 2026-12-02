@@ -170,7 +170,7 @@ export default function TablePage({ params }: { params: Promise<{ token: string 
                 ✕
               </button>
             </div>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-white/70">
               {cart.map((l) => (
                 <li key={l.key} className="flex items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
