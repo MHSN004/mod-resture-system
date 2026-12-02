@@ -135,7 +135,7 @@ function MenuEditor({ canRecipe }: { canRecipe: boolean }) {
           {c.items.length === 0 ? (
             <p className="text-sm text-ink-600">No items yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-white/70">
               {c.items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
@@ -444,7 +444,7 @@ function BranchMenu({ branchId }: { branchId: string }) {
     <div className="space-y-4">
       {data.map((c) => (
         <Card key={c.id} title={c.name}>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-white/70">
             {c.items.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1 font-medium">{i.name}</div>

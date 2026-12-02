@@ -43,14 +43,14 @@ function Deliveries() {
         {COLUMNS.map((c) => {
           const rows = data.filter((d) => (d.deliveryStatus ?? 'PENDING') === c.key);
           return (
-            <div key={c.key} className="rounded-2xl bg-white/60 p-3">
+            <div key={c.key} className="glass rounded-3xl p-3">
               <div className="mb-3 flex items-center justify-between px-1">
                 <h2 className="font-semibold">{c.title}</h2>
                 <span className="text-sm text-ink-600">{rows.length}</span>
               </div>
               <div className="space-y-3">
                 {rows.map((d) => (
-                  <button key={d.id} onClick={() => setViewing(d.id)} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-brand-300">
+                  <button key={d.id} onClick={() => setViewing(d.id)} className="w-full glass rounded-2xl p-4 text-left hover:border-brand-300">
                     <div className="flex items-center justify-between">
                       <span className="font-bold">#{d.orderNumber}</span>
                       <span className="text-xs text-ink-600">{ago(d.createdAt, now)}</span>

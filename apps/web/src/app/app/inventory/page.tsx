@@ -125,7 +125,7 @@ function Inventory() {
           {ingredients.length === 0 ? (
             <p className="text-sm text-ink-600">None yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-white/70">
               {ingredients.map((i) => (
                 <li key={i.id} className="flex items-center justify-between py-2">
                   <span className={i.isActive ? '' : 'text-ink-600 line-through'}>

@@ -46,11 +46,11 @@ function Orders() {
       {loading && !data ? (
         <Loading />
       ) : !data?.length ? (
-        <p className="rounded-2xl bg-white/70 p-10 text-center text-ink-600">No orders match.</p>
+        <p className="glass rounded-3xl p-10 text-center text-ink-600">No orders match.</p>
       ) : (
         <Table head={['#', 'Type', 'Customer / table', 'Items', 'Status', 'Time', 'Total']}>
           {data.map((o) => (
-            <tr key={o.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setViewing(o.id)}>
+            <tr key={o.id} className="cursor-pointer hover:bg-white/50" onClick={() => setViewing(o.id)}>
               <Td className="font-semibold">#{o.orderNumber}</Td>
               <Td>
                 {label(o.type)} {o.source === 'QR' && <Badge color="violet">QR</Badge>}

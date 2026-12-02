@@ -85,7 +85,7 @@ function Floor() {
       )}
 
       {data.tables.length === 0 ? (
-        <p className="rounded-2xl bg-white/70 p-10 text-center text-ink-600">No tables yet. Add them on the Tables & QR page.</p>
+        <p className="glass rounded-3xl p-10 text-center text-ink-600">No tables yet. Add them on the Tables & QR page.</p>
       ) : (
         groups.map((g) => (
           <section key={g.id} className="mb-8">
@@ -172,7 +172,7 @@ function SeatModal({ table, onClose, onDone }: { table: Table; onClose: () => vo
               </Field>
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 p-3">
+          <div className="glass rounded-2xl p-3">
             <CartList cart={cart} setCart={setCart} />
             {cart.length > 0 && branch && (
               <div className="mt-3">

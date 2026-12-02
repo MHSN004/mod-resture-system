@@ -97,8 +97,8 @@ function Kitchen() {
             const late = mins >= 20;
             const allReady = t.items.every((i) => i.kitchenStatus === 'READY');
             return (
-              <div key={t.id} className={`flex flex-col rounded-2xl border-2 bg-white shadow-sm ${allReady ? 'border-emerald-300 opacity-80' : late ? 'border-red-400' : 'border-slate-200'}`}>
-                <div className={`flex items-center justify-between rounded-t-2xl px-4 py-2.5 ${allReady ? 'bg-emerald-50' : late ? 'bg-red-50' : 'bg-slate-50'}`}>
+              <div key={t.id} className={`flex flex-col rounded-2xl border-2 bg-white/75 shadow-sm backdrop-blur ${allReady ? 'border-emerald-300 opacity-80' : late ? 'border-red-400' : 'border-slate-200'}`}>
+                <div className={`flex items-center justify-between rounded-t-2xl px-4 py-2.5 ${allReady ? 'bg-emerald-50' : late ? 'bg-red-50' : 'bg-white/50'}`}>
                   <div>
                     <div className="text-xl font-extrabold">#{t.orderNumber}</div>
                     <div className="text-xs font-medium text-ink-600">{t.table ? `Table ${t.table}` : label(t.type)}</div>
@@ -106,7 +106,7 @@ function Kitchen() {
                   <div className={`text-sm font-bold tabular-nums ${late && !allReady ? 'text-red-600' : 'text-ink-600'}`}>{ago(t.createdAt, now)}</div>
                 </div>
                 {t.note && <div className="border-b border-amber-100 bg-amber-50 px-4 py-1.5 text-sm italic text-amber-800">“{t.note}”</div>}
-                <ul className="flex-1 divide-y divide-slate-100">
+                <ul className="flex-1 divide-y divide-white/70">
                   {t.items.map((i) => (
                     <li key={i.id} className="flex items-start gap-2 px-4 py-2.5">
                       <div className="min-w-0 flex-1">

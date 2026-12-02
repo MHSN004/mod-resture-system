@@ -36,7 +36,7 @@ export function addToCart(cart: CartLine[], line: Omit<CartLine, 'key'>): CartLi
 export function CartList({ cart, setCart }: { cart: CartLine[]; setCart: (c: CartLine[]) => void }) {
   if (!cart.length) return <p className="py-6 text-center text-sm text-ink-600">Tap menu items to add them.</p>;
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-white/70">
       {cart.map((l) => (
         <li key={l.key} className="flex items-start gap-3 py-2.5">
           <div className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ export function MenuPicker({ menu, onAdd, compact }: { menu: MenuCategory[]; onA
               key={i.id}
               onClick={() => choose(i)}
               disabled={!i.available}
-              className="group flex min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+              className="group flex min-h-24 flex-col justify-between glass rounded-2xl p-3 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="font-medium leading-snug">{i.name}</span>
               <span className="mt-2 flex items-center justify-between text-sm">
@@ -187,7 +187,7 @@ function OptionsModal({ item, onClose, onAdd }: { item: MenuItem; onClose: () =>
                   <button
                     key={o.id}
                     onClick={() => toggle(g.id, o.id, g.maxSelect)}
-                    className={`rounded-xl border px-3 py-2 text-left text-sm transition ${on ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-500/20' : 'border-slate-200 hover:bg-slate-50'}`}
+                    className={`rounded-xl border px-3 py-2 text-left text-sm transition ${on ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-500/20' : 'border-slate-200 hover:bg-white/50'}`}
                   >
                     <div className="font-medium">{o.name}</div>
                     {o.priceDelta > 0 && <div className="text-xs text-ink-600">+{pkr(o.priceDelta)}</div>}
@@ -317,7 +317,7 @@ export function OrderDetail({ orderId, onChanged }: { orderId: string; onChanged
         </div>
       )}
 
-      <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+      <ul className="divide-y divide-white/70 glass rounded-2xl">
         {order.items
           .filter((i) => !i.needsApproval || i.kitchenStatus === 'VOID')
           .map((i) => (
@@ -359,7 +359,7 @@ export function OrderDetail({ orderId, onChanged }: { orderId: string; onChanged
           ))}
       </ul>
 
-      <dl className="space-y-1 rounded-2xl bg-slate-50 p-4 text-sm">
+      <dl className="space-y-1 rounded-2xl bg-white/50 p-4 text-sm">
         <Row k="Subtotal" v={pkr(order.subtotal)} />
         {order.discount > 0 && <Row k="Discount" v={`− ${pkr(order.discount)}`} />}
         {order.serviceCharge > 0 && <Row k={`Service ${pct(order.serviceChargeBps)}`} v={pkr(order.serviceCharge)} />}
@@ -417,7 +417,7 @@ export function OrderDetail({ orderId, onChanged }: { orderId: string; onChanged
             Delivery status
           </Button>
         )}
-        <Link href={`/app/orders/${order.id}/receipt`} target="_blank" className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50">
+        <Link href={`/app/orders/${order.id}/receipt`} target="_blank" className="inline-flex items-center rounded-xl border border-white/70 bg-white/70 px-4 py-2 text-sm font-medium hover:bg-white/50">
           Print bill
         </Link>
         {active && can('orders.cancel') && paid <= 0 && (
@@ -479,7 +479,7 @@ function AddItemsModal({ order, onClose, onDone }: { order: Order; onClose: () =
       ) : (
         <div className="space-y-4">
           <MenuPicker compact menu={menu} onAdd={(l) => setCart((c) => addToCart(c, l))} />
-          <div className="rounded-2xl border border-slate-200 p-3">
+          <div className="glass rounded-2xl p-3">
             <CartList cart={cart} setCart={setCart} />
           </div>
           <ErrorNote>{error}</ErrorNote>
@@ -531,7 +531,7 @@ export function PayModal({ order, balance, onClose, onDone }: { order: Order; ba
   return (
     <Modal open onClose={onClose} title={`Payment · #${order.orderNumber}`}>
       <div className="space-y-4">
-        <div className="rounded-2xl bg-slate-50 p-4 text-center">
+        <div className="rounded-2xl bg-white/50 p-4 text-center">
           <div className="text-sm text-ink-600">Balance due</div>
           <div className="text-3xl font-bold tabular-nums">{pkr(balance)}</div>
         </div>
@@ -540,7 +540,7 @@ export function PayModal({ order, balance, onClose, onDone }: { order: Order; ba
             <button
               key={m.value}
               onClick={() => setMethod(m.value)}
-              className={`rounded-xl border px-2 py-2.5 text-sm font-medium transition ${method === m.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 hover:bg-slate-50'}`}
+              className={`rounded-xl border px-2 py-2.5 text-sm font-medium transition ${method === m.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 hover:bg-white/50'}`}
             >
               {m.label}
             </button>
@@ -673,11 +673,11 @@ export function OrderTypePicker({ value, onChange }: { value: 'DINE_IN' | 'TAKEA
 }
 
 export function OpenOrders({ rows, onOpen }: { rows: OrderListRow[]; onOpen: (id: string) => void }) {
-  if (!rows.length) return <p className="rounded-2xl bg-white/70 p-10 text-center text-ink-600">No open orders right now.</p>;
+  if (!rows.length) return <p className="glass rounded-3xl p-10 text-center text-ink-600">No open orders right now.</p>;
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((o) => (
-        <button key={o.id} onClick={() => onOpen(o.id)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-brand-300 hover:shadow-md">
+        <button key={o.id} onClick={() => onOpen(o.id)} className="glass rounded-2xl p-4 text-left transition hover:border-brand-300 hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-lg font-bold">#{o.orderNumber}</span>
             <StatusBadge status={o.status} />

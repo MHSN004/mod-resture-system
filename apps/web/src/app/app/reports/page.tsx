@@ -195,7 +195,7 @@ export default function ReportsPage() {
               {s.byPaymentMethod.length === 0 ? (
                 <p className="text-sm text-ink-600">No payments.</p>
               ) : (
-                <ul className="divide-y divide-slate-100 text-sm">
+                <ul className="divide-y divide-white/70 text-sm">
                   {s.byPaymentMethod.map((m) => (
                     <li key={m.method} className="flex justify-between py-2">
                       <span>{label(m.method)}</span>
@@ -209,7 +209,7 @@ export default function ReportsPage() {
               )}
             </Card>
             <Card title="By order type & branch">
-              <ul className="divide-y divide-slate-100 text-sm">
+              <ul className="divide-y divide-white/70 text-sm">
                 {s.byType.map((t) => (
                   <li key={t.type} className="flex justify-between py-2">
                     <span>{label(t.type)}</span>
@@ -220,7 +220,7 @@ export default function ReportsPage() {
                 ))}
               </ul>
               {s.byBranch.length > 1 && (
-                <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-200 text-sm">
+                <ul className="mt-4 divide-y divide-white/70 border-t border-slate-200 text-sm">
                   {s.byBranch.map((b) => (
                     <li key={b.branchId} className="flex justify-between py-2">
                       <span>{b.name}</span>
